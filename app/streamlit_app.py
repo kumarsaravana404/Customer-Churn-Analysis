@@ -1,20 +1,3 @@
-# pyright: reportUnusedCallResult=false
-# pyright: reportUnknownMemberType=false
-# pyright: reportGeneralTypeIssues=false
-# pyright: reportUnknownArgumentType=false
-# pyright: reportUnknownVariableType=false
-# pyright: reportUnknownParameterType=false
-# pyright: reportUnknownLambdaType=false
-
-"""
-Customer Churn Prediction & Explainable AI Dashboard
-=====================================================
-An enterprise-grade, portfolio-ready Machine Learning analytics platform.
-
-Run with:
-    streamlit run app/streamlit_app.py
-"""
-
 import os
 import sys
 import warnings
@@ -30,20 +13,15 @@ import shap
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-
 warnings.filterwarnings('ignore')
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PATHS
-# ─────────────────────────────────────────────────────────────────────────────
+# Path 
+
 BASE_DIR   = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_PATH  = os.path.join(BASE_DIR, "data", "Churn.csv")
 MODEL_DIR  = os.path.join(BASE_DIR, "models")
 REPORT_DIR = os.path.join(BASE_DIR, "reports")
 
-# ─────────────────────────────────────────────────────────────────────────────
-# LOGGING CONFIGURATION
-# ─────────────────────────────────────────────────────────────────────────────
 os.makedirs(REPORT_DIR, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
@@ -55,9 +33,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ChurnApp")
 
-# ─────────────────────────────────────────────────────────────────────────────
-# ENVIRONMENT CHECK & VALIDATION
-# ─────────────────────────────────────────────────────────────────────────────
 def check_environment():
     missing = []
     if not os.path.exists(DATA_PATH):
@@ -81,19 +56,12 @@ if missing_resources:
     st.info("💡 **Resolution:** Run the pipeline training script `python train.py` first to process the data and generate model artifacts.")
     st.stop()
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE CONFIG
-# ─────────────────────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="Churn AI Enterprise Platform",
     page_icon="🔮",
     layout="wide",
     initial_sidebar_state="expanded",
 )
-
-# ─────────────────────────────────────────────────────────────────────────────
-# ENTERPRISE GLASSMORPHISM CSS
-# ─────────────────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
@@ -225,10 +193,6 @@ hr { border-color: rgba(99, 102, 241, 0.15) !important; }
 </style>
 """, unsafe_allow_html=True)
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# LOAD CORE DATASETS & ARTIFACTS
-# ─────────────────────────────────────────────────────────────────────────────
 def segment_customer(row):
     """Segment customers dynamically using tenure and monthly charges."""
     if row['MonthlyCharges'] >= 80 and row['tenure'] >= 24:
@@ -291,10 +255,6 @@ def _plotly_dark(**extra):
     base.update(extra)
     return base
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PRE-COMPUTE ALL DATASET PREDICTIONS (SCORING ON LOAD)
-# ─────────────────────────────────────────────────────────────────────────────
 @st.cache_data
 def get_dataset_predictions():
     """Applies pipeline to score predictions across the entire database."""
@@ -331,10 +291,6 @@ def get_dataset_predictions():
     )
     return df_scored
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PDF EXPORT GENERATOR
-# ─────────────────────────────────────────────────────────────────────────────
 def generate_pdf_report(customer_raw, prob, risk_level, recs):
     """Generates a warning-free FPDF report using modern enums."""
     from fpdf import FPDF
@@ -459,18 +415,11 @@ def generate_pdf_report(customer_raw, prob, risk_level, recs):
         
     return bytes(pdf.output())
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# LOAD RESOURCES
-# ─────────────────────────────────────────────────────────────────────────────
 df   = load_data()
 arts = load_model_artifacts()
 results_json = load_model_results()
 df_scored = get_dataset_predictions()
 
-# ─────────────────────────────────────────────────────────────────────────────
-# SIDEBAR FILTERS (AFFECTING ALL DOWNSTREAM PAGES)
-# ─────────────────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("""
     <div style='text-align:center; padding: 10px 0 5px'>
@@ -514,9 +463,6 @@ with st.sidebar:
     min_t, max_t = int(df['tenure'].min()), int(df['tenure'].max())
     tenure_range = st.slider("Tenure Range (Months)", min_t, max_t, (min_t, max_t))
 
-# ─────────────────────────────────────────────────────────────────────────────
-# APPLY SIDEBAR FILTERS DYNAMICALLY
-# ─────────────────────────────────────────────────────────────────────────────
 df_scored_filtered = df_scored.copy()
 if contract_filter != "All Contracts":
     df_scored_filtered = df_scored_filtered[df_scored_filtered['Contract'] == contract_filter]
@@ -530,9 +476,6 @@ df_scored_filtered = df_scored_filtered[df_scored_filtered['tenure'].between(*te
 df_filtered = df[df['customerID'].isin(df_scored_filtered['customerID'])]
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 1 – EXECUTIVE SUMMARY
-# ─────────────────────────────────────────────────────────────────────────────
 if page == "🏠 Executive Summary":
     st.markdown("""
     <h1 class="glow-title">Executive Churn Intelligence</h1>
@@ -556,7 +499,6 @@ if page == "🏠 Executive Summary":
 
     st.markdown("<hr>", unsafe_allow_html=True)
 
-    # ── KPI Cards ────────────────────────────────────────────────────────────
     total_acc   = len(df_scored_filtered)
     churn_hist  = df_scored_filtered['Churn_Binary'].sum()
     churn_rate  = (churn_hist / total_acc * 100) if total_acc > 0 else 0
@@ -610,10 +552,6 @@ if page == "🏠 Executive Summary":
         fig.update_layout(_plotly_dark(height=320, margin=dict(l=10,r=10,t=10,b=10)))
         st.plotly_chart(fig, width='stretch')
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 2 – CUSTOMER SEGMENTATION
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "👥 Customer Segmentation":
     st.markdown("<h1 class='glow-title'>Customer Value Segmentation</h1>", unsafe_allow_html=True)
     st.write("Group customers based on lifetime metrics to target retention investments efficiently.")
@@ -663,10 +601,6 @@ elif page == "👥 Customer Segmentation":
         fig_pie.update_layout(_plotly_dark(height=350, margin=dict(l=10,r=10,t=10,b=10)))
         st.plotly_chart(fig_pie, width='stretch')
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 3 – FEATURE IMPORTANCE
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "📊 Feature Importance":
     st.markdown("<h1 class='glow-title'>Global Feature Importance</h1>", unsafe_allow_html=True)
     st.write("Understand which parameters play the largest role in overall model predictions.")
@@ -704,9 +638,6 @@ elif page == "📊 Feature Importance":
         st.error("Model feature importances could not be evaluated.")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 4 – REVENUE RISK ANALYSIS
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "💰 Revenue Risk Analysis":
     st.markdown("<h1 class='glow-title'>Financial Revenue at Risk</h1>", unsafe_allow_html=True)
     st.write("Measures the dollar-level exposure across active accounts predicted to churn.")
@@ -781,10 +712,6 @@ elif page == "💰 Revenue Risk Analysis":
         width='stretch'
     )
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 5 – COHORT RETENTION ANALYSIS (NEW)
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "📈 Cohort Retention":
     st.markdown("<h1 class='glow-title'>Cohort Retention Analysis</h1>", unsafe_allow_html=True)
     st.write("Survival curves visualizing customer retention probabilities grouped by contract type over time.")
@@ -845,9 +772,6 @@ elif page == "📈 Cohort Retention":
         """, unsafe_allow_html=True)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 6 – RISK DISTRIBUTION ANALYSIS (NEW)
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "🎯 Risk Distribution":
     st.markdown("<h1 class='glow-title'>Risk Distribution Analysis</h1>", unsafe_allow_html=True)
     st.write("Understand the density of churn risk scores across the active population.")
@@ -898,10 +822,6 @@ elif page == "🎯 Risk Distribution":
     fig_dens.update_layout(_plotly_dark(height=400, xaxis_title='Predicted Churn Probability', yaxis_title='Account Count', margin=dict(l=10,r=10,t=10,b=10)))
     st.plotly_chart(fig_dens, width='stretch')
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 7 – WHAT-IF CHURN SIMULATOR (NEW)
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "🧠 What-If Simulator":
     st.markdown("<h1 class='glow-title'>🧠 What-If Churn Simulator</h1>", unsafe_allow_html=True)
     st.write("Slide parameters dynamically to simulate predicted churn impacts in real-time.")
@@ -1082,9 +1002,6 @@ elif page == "🧠 What-If Simulator":
             st.info("Profile shows low churn characteristics. No save actions needed.")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 8 – PREDICT CHURN
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "📋 Predict Churn":
     st.markdown("<h1 class='glow-title'>🎯 Predict Customer Churn</h1>", unsafe_allow_html=True)
     
@@ -1290,10 +1207,6 @@ elif page == "📋 Predict Churn":
                 st.error(f"Failed to generate PDF download: {pdf_ex}")
                 logger.error("PDF generation failed", exc_info=True)
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 9 – EXPLAINABLE AI
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "🧠 Explainable AI":
     st.markdown("<h1 class='glow-title'>🧠 Explainable AI (SHAP)</h1>", unsafe_allow_html=True)
 
@@ -1469,10 +1382,6 @@ elif page == "🧠 Explainable AI":
                 except Exception as shap_tab_ex:
                     st.error(f"Tabular contribution calculation failed: {shap_tab_ex}")
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 10 – MODEL PERFORMANCE
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "📉 Model Performance":
     st.markdown("<h1 class='glow-title'>Model Performance & Benchmarks</h1>", unsafe_allow_html=True)
 
@@ -1550,10 +1459,6 @@ elif page == "📉 Model Performance":
                 rep_df = pd.DataFrame(rep).transpose()
                 st.dataframe(rep_df.style.format("{:.4f}"), width='stretch')
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PAGE 11 – BUSINESS INSIGHTS
-# ─────────────────────────────────────────────────────────────────────────────
 elif page == "💡 Business Insights":
     st.markdown("<h1 class='glow-title'>💡 Strategic Business Insights</h1>", unsafe_allow_html=True)
     st.write("Summary analysis and targeted retention frameworks based on model insights.")

@@ -15,6 +15,19 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 warnings.filterwarnings('ignore')
 
+from typing import cast, Any
+
+def get_tenure_cohort(t) -> str:
+    """Helper to categorize tenure into cohorts without typing errors."""
+    if t <= 12:
+        return '0-12mo'
+    elif t <= 24:
+        return '13-24mo'
+    elif t <= 48:
+        return '25-48mo'
+    else:
+        return '49-72mo'
+
 # Path 
 
 BASE_DIR   = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -263,8 +276,7 @@ def get_dataset_predictions():
     
     # Preprocessor features engineering
     df_raw['Charges_to_Tenure_Ratio'] = df_raw['MonthlyCharges'] / (df_raw['tenure'] + 1)
-    df_raw['Tenure_Cohort'] = pd.cut(df_raw['tenure'], bins=[-1, 12, 24, 48, 72], 
-                                     labels=['0-12mo', '13-24mo', '25-48mo', '49-72mo']).astype(str)
+    df_raw['Tenure_Cohort'] = df_raw['tenure'].apply(get_tenure_cohort)
     
     le_dict = arts['label_encoders']
     scaler  = arts['scaler']
@@ -460,20 +472,20 @@ with st.sidebar:
     payment_opts = ["All Payments"] + list(df['PaymentMethod'].unique())
     payment_filter = st.selectbox("Payment Method", payment_opts, index=0)
     
-    min_t, max_t = int(df['tenure'].min()), int(df['tenure'].max())
+    min_t, max_t = int(cast(Any, df['tenure'].min())), int(cast(Any, df['tenure'].max()))
     tenure_range = st.slider("Tenure Range (Months)", min_t, max_t, (min_t, max_t))
 
-df_scored_filtered = df_scored.copy()
+df_scored_filtered = cast(pd.DataFrame, df_scored.copy())
 if contract_filter != "All Contracts":
-    df_scored_filtered = df_scored_filtered[df_scored_filtered['Contract'] == contract_filter]
+    df_scored_filtered = cast(pd.DataFrame, df_scored_filtered[df_scored_filtered['Contract'] == contract_filter])
 if internet_filter != "All Services":
-    df_scored_filtered = df_scored_filtered[df_scored_filtered['InternetService'] == internet_filter]
+    df_scored_filtered = cast(pd.DataFrame, df_scored_filtered[df_scored_filtered['InternetService'] == internet_filter])
 if payment_filter != "All Payments":
-    df_scored_filtered = df_scored_filtered[df_scored_filtered['PaymentMethod'] == payment_filter]
-df_scored_filtered = df_scored_filtered[df_scored_filtered['tenure'].between(*tenure_range)]
+    df_scored_filtered = cast(pd.DataFrame, df_scored_filtered[df_scored_filtered['PaymentMethod'] == payment_filter])
+df_scored_filtered = cast(pd.DataFrame, df_scored_filtered[df_scored_filtered['tenure'].between(*tenure_range)])
 
 # Sync non-scored dataframe matching indices
-df_filtered = df[df['customerID'].isin(df_scored_filtered['customerID'])]
+df_filtered = cast(pd.DataFrame, df[df['customerID'].isin(df_scored_filtered['customerID'].tolist())])
 
 
 if page == "🏠 Executive Summary":
@@ -505,7 +517,7 @@ if page == "🏠 Executive Summary":
     ret_rate    = 100 - churn_rate
     
     # Active predictive risk (MRR / ARR of predicted churners)
-    predicted_churners = df_scored_filtered[df_scored_filtered['Predicted_Churn'] == 1]
+    predicted_churners = cast(pd.DataFrame, df_scored_filtered[df_scored_filtered['Predicted_Churn'] == 1])
     monthly_risk_mrr = predicted_churners['MonthlyCharges'].sum()
     annual_risk_arr = monthly_risk_mrr * 12
 
@@ -564,8 +576,8 @@ elif page == "👥 Customer Segmentation":
     ).reset_index()
     
     sc1, sc2, sc3 = st.columns(3)
-    for i, row in seg_summary.iterrows():
-        col = [sc1, sc2, sc3][i]
+    for idx, (i, row) in enumerate(seg_summary.iterrows()):
+        col = [sc1, sc2, sc3][idx]
         with col:
             st.markdown(f"""
             <div class='kpi-card'>
@@ -642,7 +654,7 @@ elif page == "💰 Revenue Risk Analysis":
     st.markdown("<h1 class='glow-title'>Financial Revenue at Risk</h1>", unsafe_allow_html=True)
     st.write("Measures the dollar-level exposure across active accounts predicted to churn.")
     
-    predicted_churners = df_scored_filtered[df_scored_filtered['Predicted_Churn'] == 1]
+    predicted_churners = cast(pd.DataFrame, df_scored_filtered[df_scored_filtered['Predicted_Churn'] == 1])
     total_mrr = df_scored_filtered['MonthlyCharges'].sum()
     mrr_risk = predicted_churners['MonthlyCharges'].sum()
     arr_risk = mrr_risk * 12
@@ -683,7 +695,8 @@ elif page == "💰 Revenue Risk Analysis":
     c_pm, c_ct = st.columns(2)
     with c_pm:
         st.markdown("<div class='section-header'>MRR at Risk by Payment Method</div>", unsafe_allow_html=True)
-        r_pay = predicted_churners.groupby('PaymentMethod')['MonthlyCharges'].sum().reset_index()
+        r_pay_series = cast(pd.Series, predicted_churners.groupby('PaymentMethod')['MonthlyCharges'].sum())
+        r_pay = cast(pd.DataFrame, r_pay_series.reset_index())
         fig_pay = px.bar(r_pay, x='PaymentMethod', y='MonthlyCharges', color='MonthlyCharges',
                          color_continuous_scale='Reds', text=r_pay['MonthlyCharges'].apply(lambda x: f"${x:,.0f}"),
                          template='plotly_dark')
@@ -693,7 +706,8 @@ elif page == "💰 Revenue Risk Analysis":
         
     with c_ct:
         st.markdown("<div class='section-header'>MRR at Risk by Contract Type</div>", unsafe_allow_html=True)
-        r_con = predicted_churners.groupby('Contract')['MonthlyCharges'].sum().reset_index()
+        r_con_series = cast(pd.Series, predicted_churners.groupby('Contract')['MonthlyCharges'].sum())
+        r_con = cast(pd.DataFrame, r_con_series.reset_index())
         fig_con = px.bar(r_con, x='Contract', y='MonthlyCharges', color='MonthlyCharges',
                          color_continuous_scale='Reds', text=r_con['MonthlyCharges'].apply(lambda x: f"${x:,.0f}"),
                          template='plotly_dark')
@@ -702,7 +716,8 @@ elif page == "💰 Revenue Risk Analysis":
         st.plotly_chart(fig_con, width='stretch')
 
     st.markdown("<div class='section-header'>📋 Top 100 Churn Risk Accounts</div>", unsafe_allow_html=True)
-    risk_list = df_scored_filtered[['customerID', 'tenure', 'Contract', 'MonthlyCharges', 'TotalCharges', 'Churn_Probability', 'Risk_Level']].sort_values('Churn_Probability', ascending=False).head(100)
+    df_subset = cast(pd.DataFrame, df_scored_filtered[['customerID', 'tenure', 'Contract', 'MonthlyCharges', 'TotalCharges', 'Churn_Probability', 'Risk_Level']])
+    risk_list = df_subset.sort_values(by='Churn_Probability', ascending=False).head(100)
     st.dataframe(
         risk_list.style.format({
             'Churn_Probability': '{:.2%}',
@@ -753,7 +768,7 @@ elif page == "📈 Cohort Retention":
         medians = {}
         for c_type in df_filtered['Contract'].unique():
             df_slice = df_ret[df_ret['Contract Type'] == c_type]
-            under_50 = df_slice[df_slice['Retention Probability (%)'] < 50]
+            under_50 = cast(pd.DataFrame, df_slice[df_slice['Retention Probability (%)'] < 50])
             if not under_50.empty:
                 medians[c_type] = f"{under_50.iloc[0]['Month']} Months"
             else:
@@ -882,7 +897,7 @@ elif page == "🧠 What-If Simulator":
         'TotalCharges': sim_total,
         # Preprocessor engineered features
         'Charges_to_Tenure_Ratio': sim_charges / (sim_tenure + 1),
-        'Tenure_Cohort': pd.cut([sim_tenure], bins=[-1, 12, 24, 48, 72], labels=['0-12mo', '13-24mo', '25-48mo', '49-72mo']).astype(str)[0]
+        'Tenure_Cohort': get_tenure_cohort(sim_tenure)
     }
     
     # Process inputs
@@ -1085,7 +1100,7 @@ elif page == "📋 Predict Churn":
             'MonthlyCharges': monthly_charges,
             'TotalCharges': validated_total_charges,
             'Charges_to_Tenure_Ratio': monthly_charges / (tenure + 1),
-            'Tenure_Cohort': pd.cut([tenure], bins=[-1, 12, 24, 48, 72], labels=['0-12mo', '13-24mo', '25-48mo', '49-72mo']).astype(str)[0]
+            'Tenure_Cohort': get_tenure_cohort(tenure)
         }
 
         inp = pd.DataFrame([raw])
@@ -1226,8 +1241,7 @@ elif page == "🧠 Explainable AI":
         df_raw.drop(columns=['customerID','Churn'], inplace=True, errors='ignore')
         
         df_raw['Charges_to_Tenure_Ratio'] = df_raw['MonthlyCharges'] / (df_raw['tenure'] + 1)
-        df_raw['Tenure_Cohort'] = pd.cut(df_raw['tenure'], bins=[-1, 12, 24, 48, 72], 
-                                         labels=['0-12mo', '13-24mo', '25-48mo', '49-72mo']).astype(str)
+        df_raw['Tenure_Cohort'] = df_raw['tenure'].apply(get_tenure_cohort)
         
         le_dict = arts['label_encoders']
         scaler  = arts['scaler']

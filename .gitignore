@@ -107,6 +107,13 @@ venv/
 ENV/
 env/
 
+# Environment configurations & secrets
+.env
+.env.local
+.env.*
+*.env
+
+
 # IDEs
 .vscode/
 .idea/

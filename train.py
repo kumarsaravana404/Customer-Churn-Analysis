@@ -10,6 +10,17 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='repla
 import joblib
 import numpy as np
 import pandas as pd
+
+def get_tenure_cohort(t) -> str:
+    """Helper to categorize tenure into cohorts without typing errors."""
+    if t <= 12:
+        return '0-12mo'
+    elif t <= 24:
+        return '13-24mo'
+    elif t <= 48:
+        return '25-48mo'
+    else:
+        return '49-72mo'
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -213,8 +224,7 @@ class DataPreprocessor:
         # Feature Engineering:
         logger.info("Engineering new features: Charges_to_Tenure_Ratio and Tenure_Cohort...")
         df['Charges_to_Tenure_Ratio'] = df['MonthlyCharges'] / (df['tenure'] + 1)
-        df['Tenure_Cohort'] = pd.cut(df['tenure'], bins=[-1, 12, 24, 48, 72], 
-                                     labels=['0-12mo', '13-24mo', '25-48mo', '49-72mo']).astype(str)
+        df['Tenure_Cohort'] = df['tenure'].apply(get_tenure_cohort)
 
         # Encode all remaining object columns
         cat_cols = df.select_dtypes(include='object').columns.tolist()
